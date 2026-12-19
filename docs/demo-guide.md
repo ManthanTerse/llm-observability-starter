@@ -19,7 +19,7 @@ From the project root, copy the example environment file:
 cp .env.example .env
 ```
 
-Review `.env` and configure any required values for your environment.
+Set `OPENAI_API_KEY`, `GROK_API_KEY`, `HEALER_TOKEN`, and `GRAFANA_ADMIN_PASSWORD` in `.env` before starting. All model calls use live providers.
 
 ## 3. Start the stack
 
@@ -29,7 +29,7 @@ Run:
 docker compose up --build
 ```
 
-This starts the lightweight Grafana observability stack and the demo application.
+This starts FastAPI, Grafana LGTM, standalone Prometheus, Blackbox Exporter, and the Healer service.
 
 Wait for the containers to initialize.
 
@@ -45,13 +45,13 @@ Grafana provides the interface for exploring telemetry and visualizing applicati
 
 ## 5. Generate sample traffic
 
-Generate mixed traffic (`/ask`, `/rag`, `/agent`) using the traffic simulator:
+Run a bounded chaos scenario (the API calls still use live providers):
 
 ```bash
-uv run python demo/demo/traffic.py --requests 100 --interval 0.2
+uv run python loadgen/loadgen.py --scenario bad_retrieval --duration 30
 ```
 
-The simulator runs cleanly in `LLM_MODE=mock` without requiring an external LLM API key.
+Available scenarios are `prompt_injection`, `rate_limit`, `runaway`, `bad_retrieval`, and `huge_prompt`. Grafana is at `http://localhost:3000`, Prometheus at `http://localhost:9090`, the app at `http://localhost:8000`, and the Healer at `http://localhost:9000`.
 
 ## 6. Explore observability data
 

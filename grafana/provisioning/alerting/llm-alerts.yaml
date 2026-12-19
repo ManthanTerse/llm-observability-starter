@@ -1,0 +1,79 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: LLM synthetic health
+    folder: LLM Platform
+    interval: 30s
+    rules:
+      - uid: llm-blackbox-down
+        title: LLM app synthetic probe failed
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              expr: probe_success{job="blackbox"}
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: __expr__
+            model:
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              reducer: last
+              refId: C
+              type: threshold
+              conditions:
+                - evaluator: {params: [1], type: lt}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {params: [], type: last}
+                  type: query
+        noDataState: NoData
+        execErrState: Error
+        for: 15s
+        annotations:
+          summary: The app health endpoint is not responding.
+          playbook: Probe app health, inspect app and OTLP collector logs, then enable provider fallback for five minutes.
+        labels:
+          severity: critical
+          playbook: synthetic-health
+      - uid: llm-chaos-fault-detected
+        title: LLM injected fault detected
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              expr: sum by (scenario) (increase(llm_faults_injected_total[1m]))
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: __expr__
+            model:
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              reducer: last
+              refId: C
+              type: threshold
+              conditions:
+                - evaluator: {params: [0], type: gt}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {params: [], type: last}
+                  type: query
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: A chaos fault has been injected into the LLM service.
+          playbook: "Injected fault scenario {{ $labels.scenario }}; inspect LLM fault and provider metrics, then enable Grok fallback for five minutes."
+        labels:
+          severity: warning
+          playbook: injected-fault

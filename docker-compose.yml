@@ -1,24 +1,79 @@
 services:
   otel-lgtm:
-    image: grafana/otel-lgtm:latest
-    mem_limit: 1g
+    image: grafana/otel-lgtm:0.41.2
     ports:
       - "3000:3000"
       - "4317:4317"
       - "4318:4318"
+      - "3100:3100"
+      - "3200:3200"
     volumes:
       - ./docker/otel-lgtm/otelcol-config.yaml:/otel-lgtm/otelcol-config.yaml
       - ./dashboards/provisioning/datasources:/otel-lgtm/grafana/conf/provisioning/datasources
+      - ./grafana/provisioning/dashboards/provider.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/llm-provider.yaml:ro
+      - ./grafana/provisioning/alerting:/otel-lgtm/grafana/conf/provisioning/alerting:ro
+      - ./grafana/provisioning/dashboards:/otel-lgtm/dashboards
+    env_file: .env
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_SMTP_ENABLED: ${GF_SMTP_ENABLED:-false}
+      GF_SMTP_HOST: ${GF_SMTP_HOST:-}
+      GF_SMTP_USER: ${GF_SMTP_USER:-}
+      GF_SMTP_PASSWORD: ${GF_SMTP_PASSWORD:-}
+      GF_SMTP_FROM_ADDRESS: ${GF_SMTP_FROM_ADDRESS:-}
+      GF_SMTP_FROM_NAME: ${GF_SMTP_FROM_NAME:-Grafana}
+    depends_on:
+      - prometheus
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--web.enable-otlp-receiver"]
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - blackbox-exporter
+
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.25.0
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    ports:
+      - "9115:9115"
+    volumes:
+      - ./prometheus/blackbox.yml:/etc/blackbox/blackbox.yml:ro
 
   demo-app:
     build:
       context: .
       dockerfile: demo/Dockerfile
-    mem_limit: 256m
+    mem_limit: 1g
+    env_file: .env
+    environment:
+      LLM_OBS_SERVICE_NAME: llm-flight-recorder
+      OTLP_ENDPOINT: http://otel-lgtm:4317
+      CHROMA_PATH: /data/chroma
     ports:
       - "8000:8000"
-    environment:
-      LLM_MODE: mock
-      OTLP_ENDPOINT: http://otel-lgtm:4317
+    volumes:
+      - chroma-data:/data/chroma
     depends_on:
       - otel-lgtm
+
+  healer:
+    build:
+      context: .
+      dockerfile: healer/Dockerfile
+    env_file: .env
+    environment:
+      PROMETHEUS_URL: http://prometheus:9090
+      GRAFANA_URL: http://otel-lgtm:3000
+    ports:
+      - "9000:9000"
+    depends_on:
+      - prometheus
+      - demo-app
+
+volumes:
+  chroma-data:

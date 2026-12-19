@@ -3,8 +3,8 @@ FROM ghcr.io/astral-sh/uv:python3.11-bookworm-slim
 
 WORKDIR /app
 
-ENV UV_COMPILE_BYTECODE=1
 ENV UV_LINK_MODE=copy
+ENV UV_HTTP_TIMEOUT=120
 
 # Copy the complete workspace so uv can resolve the local SDK dependency.
 COPY pyproject.toml uv.lock ./

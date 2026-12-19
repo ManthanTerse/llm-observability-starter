@@ -1,0 +1,10 @@
+apiVersion: 1
+policies:
+  - orgId: 1
+    receiver: llm-healer
+    group_by: [alertname]
+    routes:
+      - receiver: llm-healer
+        object_matchers:
+          - [playbook, "=~", ".+"]
+        continue: false

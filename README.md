@@ -31,6 +31,8 @@ The `grafana/otel-lgtm` container provides a local observability stack with Graf
 
 ## Quick Start
 
+For the complete setup, verification, chaos, healing, and scorecard walkthrough, see [guide.md](guide.md).
+
 ### Prerequisites
 
 - Docker Desktop
@@ -44,9 +46,9 @@ git clone https://github.com/grafanamumbai/llm-observability-starter.git
 cd llm-observability-starter
 ```
 
-### 2. Configure environment variables (optional)
+### 2. Configure environment variables
 
-`LLM_MODE=mock` is enabled by default so no OpenAI API key is required. Optionally copy `.env.example`:
+All LLM calls use live APIs. Copy the example file and set both provider keys, a strong Grafana password, and a random healer token:
 
 ```bash
 cp .env.example .env
@@ -60,15 +62,15 @@ docker compose up --build -d
 
 *(If local Docker hits a TLS proxy during build, run `DOCKER_BUILDKIT=0 docker compose build`.)*
 
-This starts the lightweight `grafana/otel-lgtm` stack and the offline `demo-app` (`http://localhost:8000`).
+This starts FastAPI, the standalone Healer, Prometheus, Blackbox Exporter, and Grafana LGTM. The app uses OpenAI by default and falls back to Grok on provider errors or active healer overrides.
 
 ### 4. Generate traffic & explore Grafana
 
 ```bash
-uv run python demo/demo/traffic.py --requests 100 --interval 0.2
+uv run python loadgen/loadgen.py --scenario bad_retrieval --duration 30
 ```
 
-Open Grafana at **http://localhost:3000** (`admin` / `admin`) or Swagger API docs at **http://localhost:8000/docs**. For a detailed walkthrough, see [docs/demo-guide.md](docs/demo-guide.md).
+Open Grafana at **http://localhost:3000** using the credentials in `.env`, the app docs at **http://localhost:8000/docs**, Prometheus at **http://localhost:9090**, and the Healer health endpoint at **http://localhost:9000/health**. Run `python scripts/scorecard.py` to inspect fault coverage.
 
 ## Instrumentation
 
@@ -120,6 +122,9 @@ The OpenTelemetry endpoints exposed by the local stack are:
 | Component        | Endpoint                |
 | ---------------- | ----------------------- |
 | Grafana          | `http://localhost:3000` |
+| Prometheus       | `http://localhost:9090` |
+| Healer           | `http://localhost:9000` |
+| Blackbox Exporter | `http://localhost:9115` |
 | OTLP gRPC        | `localhost:4317`        |
 | OTLP HTTP        | `http://localhost:4318` |
 | Demo application | `http://localhost:8000` |

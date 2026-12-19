@@ -1,0 +1,12 @@
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: llm-healer
+    receivers:
+      - uid: llm-healer-webhook
+        type: webhook
+        settings:
+          url: http://healer:9000/alert
+          httpMethod: POST
+          authorization_scheme: Bearer
+          authorization_credentials: $__env{HEALER_TOKEN}

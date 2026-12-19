@@ -194,10 +194,10 @@ Start the local stack:
 docker compose up --build
 ```
 
-Generate mixed offline traffic (no API key required when `LLM_MODE=mock`):
+Configure provider credentials in `.env`, then run a live chaos scenario:
 
 ```bash
-uv run python demo/demo/traffic.py --requests 100 --interval 0.2
+uv run python loadgen/loadgen.py --scenario rate_limit --duration 30
 ```
 
 Or hit `/ask`, `/rag`, and `/agent` directly via Swagger UI at **http://localhost:8000/docs**.
